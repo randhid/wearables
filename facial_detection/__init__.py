@@ -1,0 +1,3 @@
+"""
+Facial detection module initialization
+"""

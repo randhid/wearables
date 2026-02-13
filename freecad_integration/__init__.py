@@ -1,0 +1,3 @@
+"""
+FreeCAD integration module initialization
+"""
