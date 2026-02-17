@@ -131,13 +131,28 @@ def fit_glasses():
 
 @app.route('/api/download/<filename>')
 def download_file(filename):
-    """Download the fitted model"""
+    """Download the fitted model or serve for viewing"""
     try:
-        filepath = os.path.join(app.config['OUTPUT_FOLDER'], secure_filename(filename))
-        if not os.path.exists(filepath):
-            return jsonify({'error': 'File not found'}), 404
+        filename = secure_filename(filename)
         
-        return send_file(filepath, as_attachment=True)
+        # Check in outputs folder first
+        filepath = os.path.join(app.config['OUTPUT_FOLDER'], filename)
+        if os.path.exists(filepath):
+            # Check if it's a download request (has download parameter)
+            if request.args.get('download') == '1':
+                return send_file(filepath, as_attachment=True)
+            else:
+                return send_file(filepath, as_attachment=False, mimetype='application/octet-stream')
+        
+        # Check in uploads folder
+        filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+        if os.path.exists(filepath):
+            if request.args.get('download') == '1':
+                return send_file(filepath, as_attachment=True)
+            else:
+                return send_file(filepath, as_attachment=False, mimetype='application/octet-stream')
+        
+        return jsonify({'error': 'File not found'}), 404
     
     except Exception as e:
         return jsonify({'error': str(e)}), 500

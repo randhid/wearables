@@ -83,6 +83,16 @@ def create_default_glasses_frame(output_path='models/default_frame.stl'):
     # Scale to meters (assuming input was in mm)
     combined.apply_scale(0.001)
     
+    # Rotate 90 degrees around X axis so temples point backward along -Y
+    # Current: temples along Z, lenses in XY plane
+    # Needed: temples along Y, lenses in XZ plane (vertical)
+    rotation_matrix = trimesh.transformations.rotation_matrix(
+        angle=np.pi/2,  # 90 degrees
+        direction=[1, 0, 0],  # around X axis
+        point=[0, 0, 0]
+    )
+    combined.apply_transform(rotation_matrix)
+    
     # Ensure output directory exists
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
     
@@ -143,6 +153,14 @@ def create_round_glasses_frame(output_path='models/round_frame.stl'):
     # Combine and export
     combined = trimesh.util.concatenate(meshes)
     combined.apply_scale(0.001)
+    
+    # Rotate 90 degrees around X axis so temples point backward along -Y
+    rotation_matrix = trimesh.transformations.rotation_matrix(
+        angle=np.pi/2,  # 90 degrees
+        direction=[1, 0, 0],  # around X axis
+        point=[0, 0, 0]
+    )
+    combined.apply_transform(rotation_matrix)
     
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
     combined.export(output_path)

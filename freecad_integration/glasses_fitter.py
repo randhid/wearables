@@ -199,9 +199,9 @@ class GlassesFitter:
         rotation = np.column_stack([x_axis, y_axis, z_axis])
         
         # Calculate scale based on eye distance
-        # Typical adult eye distance is about 63mm
+        # Typical adult eye distance is about 63mm = 0.063m
         # Adjust scale so glasses fit the detected eye distance
-        typical_eye_distance = 63.0  # mm
+        typical_eye_distance = 0.063  # meters (our models are in meters)
         scale = eye_distance / typical_eye_distance if eye_distance > 0 else 1.0
         
         return {

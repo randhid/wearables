@@ -58,26 +58,44 @@ class FacialLandmarkDetector:
         center = np.mean(vertices, axis=0)
         centered = vertices - center
         
-        # PCA to find principal axes
-        cov = np.cov(centered.T)
-        eigenvalues, eigenvectors = np.linalg.eig(cov)
-        
-        # Sort by eigenvalues
-        idx = eigenvalues.argsort()[::-1]
-        eigenvalues = eigenvalues[idx]
-        eigenvectors = eigenvectors[:, idx]
-        
-        # Determine up direction (typically longest axis for a head)
-        up_axis = eigenvectors[:, 0]
-        
-        # Determine front direction (where most vertices are visible)
-        # Project onto the plane perpendicular to up_axis
-        forward_axis = eigenvectors[:, 1]
-        right_axis = eigenvectors[:, 2]
-        
         # Calculate bounds
         min_bounds = np.min(vertices, axis=0)
         max_bounds = np.max(vertices, axis=0)
+        
+        # Determine which axis is tallest (up direction)
+        extents = max_bounds - min_bounds
+        up_axis_idx = np.argmax(extents)
+        
+        # Create basis vectors
+        up_axis = np.array([0.0, 0.0, 0.0])
+        up_axis[up_axis_idx] = 1.0
+        
+        # Determine forward direction by finding where most vertices are
+        # (face should be in the positive direction of one axis)
+        remaining_axes = [i for i in range(3) if i != up_axis_idx]
+        
+        # Check which direction has more positive vertices (likely the face)
+        forward_scores = []
+        for axis_idx in remaining_axes:
+            positive_count = np.sum(vertices[:, axis_idx] > center[axis_idx])
+            forward_scores.append((axis_idx, positive_count))
+        
+        # The axis with more positive vertices is likely forward
+        forward_axis_idx = max(forward_scores, key=lambda x: x[1])[0]
+        forward_axis = np.array([0.0, 0.0, 0.0])
+        forward_axis[forward_axis_idx] = 1.0
+        
+        # Right axis is the remaining one  
+        right_axis_idx = [i for i in range(3) if i not in [up_axis_idx, forward_axis_idx]][0]
+        right_axis = np.array([0.0, 0.0, 0.0])
+        right_axis[right_axis_idx] = 1.0
+        
+        # Ensure right-handed coordinate system
+        if right_axis_idx == 0:  # X is right, need to check direction
+            # Use cross product to ensure correct handedness
+            expected_right = np.cross(forward_axis, up_axis)
+            if np.dot(expected_right, right_axis) < 0:
+                right_axis = -right_axis
         
         return {
             'center': center,
@@ -94,17 +112,19 @@ class FacialLandmarkDetector:
         # Get vertices in the front half
         forward_proj = np.dot(vertices - params['center'], params['forward_axis'])
         
-        # Face is typically in the forward-most region
-        threshold = np.percentile(forward_proj, 75)
+        # Face is typically in the forward-most region (top 25%)
+        threshold = np.percentile(forward_proj, 70)
         face_mask = forward_proj > threshold
         
-        # Also constrain to upper-middle region (where eyes are)
+        # Also constrain to upper region (where eyes are)
         up_proj = np.dot(vertices - params['center'], params['up_axis'])
-        up_center = np.median(up_proj)
-        up_range = np.ptp(up_proj)
+        up_min = np.min(up_proj)
+        up_max = np.max(up_proj)
+        up_range = up_max - up_min
         
-        # Eyes are typically in upper 30-70% of head
-        face_mask &= (up_proj > up_center - 0.2 * up_range) & (up_proj < up_center + 0.3 * up_range)
+        # Eyes are typically in the upper half, around 60-80% from bottom
+        # (lower numbers are bottom of head, higher numbers are top)
+        face_mask &= (up_proj > up_min + 0.4 * up_range) & (up_proj < up_min + 0.8 * up_range)
         
         return vertices[face_mask]
     
